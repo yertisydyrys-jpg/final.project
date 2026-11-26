@@ -1,12 +1,15 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'bloc/auth/auth_cubit.dart';
+import 'bloc/cart/cart_bloc.dart';
 import 'providers/cart_provider.dart';
 import 'providers/catalog_provider.dart';
 import 'providers/theme_settings.dart';
-import 'screens/registration_screen.dart';
+import 'screens/login_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -14,13 +17,19 @@ Future<void> main() async {
   final initialDarkMode = prefs.getBool('app_theme_dark_mode') ?? false;
 
   runApp(
-    ChangeNotifierProvider<ThemeSettings>(
-      create: (_) => ThemeSettings(prefs, initialDarkMode),
-      child: ChangeNotifierProvider(
-        create: (_) => CartProvider(),
+    MultiBlocProvider(
+      providers: [
+        BlocProvider<AuthCubit>(create: (_) => AuthCubit()),
+        BlocProvider<CartBloc>(create: (_) => CartBloc()),
+      ],
+      child: ChangeNotifierProvider<ThemeSettings>(
+        create: (_) => ThemeSettings(prefs, initialDarkMode),
         child: ChangeNotifierProvider(
-          create: (_) => CatalogProvider(),
-          child: const ExpenseTrackerApp(),
+          create: (_) => CartProvider(),
+          child: ChangeNotifierProvider(
+            create: (_) => CatalogProvider(),
+            child: const ExpenseTrackerApp(),
+          ),
         ),
       ),
     ),
@@ -56,7 +65,7 @@ class ExpenseTrackerApp extends StatelessWidget {
         useMaterial3: true,
       ),
       themeMode: isDarkMode ? ThemeMode.dark : ThemeMode.light,
-      home: const RegistrationScreen(),
+      home: const LoginScreen(),
     );
   }
 }

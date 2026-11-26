@@ -1,98 +1,66 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_hello_yer/models/product.dart';
-import 'package:flutter_hello_yer/providers/cart_provider.dart';
 import 'package:flutter_hello_yer/screens/catalog_screen.dart';
-import 'package:flutter_hello_yer/services/product_service.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_hello_yer/bloc/auth/auth_cubit.dart';
+import 'package:flutter_hello_yer/bloc/cart/cart_bloc.dart';
+import 'package:flutter_hello_yer/bloc/cart/cart_event.dart';
 
 void main() {
-  test('cart prevents duplicate products and calculates its total', () {
-    final cart = CartProvider();
+  test('CartBloc adds items and calculates its total', () async {
+    final cart = CartBloc();
     final product = _testProduct();
-    var notifications = 0;
-    cart.addListener(() => notifications++);
 
-    cart.addItem(product);
-    cart.addItem(
-      Product(
-        id: product.id,
-        title: 'Another name',
-        price: 1,
-        description: '',
-        category: '',
-        imageUrl: '',
-        rating: 0,
-        reviewCount: 0,
-      ),
-    );
+    cart.add(AddProductEvent(product));
+    cart.add(AddProductEvent(product));
+    await cart.stream.firstWhere((state) => state.count == 2);
 
-    expect(cart.itemCount, 1);
-    expect(cart.totalPrice, product.price);
-    expect(notifications, 1);
-    expect(() => cart.items.clear(), throwsUnsupportedError);
+    expect(cart.state.count, 2);
+    expect(cart.state.totalPrice, product.price * 2);
+    await cart.close();
   });
 
-  testWidgets('removing an item updates the catalog button and badge', (
-    tester,
-  ) async {
+  testWidgets('LW12 add, badge, remove and back flow', (tester) async {
     tester.view.physicalSize = const Size(1200, 1800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(
-      ChangeNotifierProvider(
-        create: (_) => CartProvider(),
-        child: const MaterialApp(
-          home: CatalogScreen(productService: _TestProductService()),
-        ),
-      ),
-    );
+    await tester.pumpWidget(_pumpWithBlocs(const CatalogScreen()));
     await tester.pumpAndSettle();
 
-    expect(find.text('Add to Cart'), findsNWidgets(6));
-    expect(find.text('1'), findsNothing);
+    expect(find.text('Add'), findsNWidgets(6));
 
-    await tester.tap(find.text('Add to Cart').first);
+    await tester.tap(find.text('Add').first);
     await tester.pumpAndSettle();
-    expect(find.text('Added'), findsOneWidget);
     expect(find.text('1'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Open cart'));
     await tester.pumpAndSettle();
-    expect(find.text('Insulated Travel Mug'), findsOneWidget);
-    expect(find.text('Total: \$24.99'), findsOneWidget);
+    expect(find.text('Laptop'), findsOneWidget);
+    expect(find.text('TOTAL: \$899.99'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Remove Insulated Travel Mug'));
+    await tester.tap(find.byTooltip('Remove Laptop').first);
     await tester.pumpAndSettle();
     expect(find.text('Your cart is empty'), findsOneWidget);
-    expect(find.text('Clear All'), findsOneWidget);
-    expect(
-      tester.widget<TextButton>(find.byType(TextButton).first).onPressed,
-      isNull,
-    );
 
     await tester.tap(find.text('Back to catalog'));
     await tester.pumpAndSettle();
-    expect(find.text('Added'), findsNothing);
-    expect(find.text('Add to Cart'), findsNWidgets(6));
+    expect(find.text('Catalog'), findsOneWidget);
+    expect(find.text('Add'), findsNWidgets(6));
     expect(find.text('1'), findsNothing);
   });
 
-  testWidgets('clear all asks for confirmation before emptying the cart', (
+  testWidgets('LW12 clear all confirms before emptying the cart', (
     tester,
   ) async {
-    final cart = CartProvider()..addItem(_testProduct());
-    await tester.pumpWidget(
-      ChangeNotifierProvider.value(
-        value: cart,
-        child: const MaterialApp(
-          home: CatalogScreen(productService: _TestProductService()),
-        ),
-      ),
-    );
+    await tester.pumpWidget(_pumpWithBlocs(const CatalogScreen()));
     await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Add').first);
+    await tester.pumpAndSettle();
+
     await tester.tap(find.byTooltip('Open cart'));
     await tester.pumpAndSettle();
 
@@ -103,8 +71,37 @@ void main() {
     await tester.tap(find.text('Clear All').last);
     await tester.pumpAndSettle();
     expect(find.text('Your cart is empty'), findsOneWidget);
-    expect(cart.itemCount, 0);
   });
+
+  testWidgets('LW12 remove one occurrence keeps the remaining item', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_pumpWithBlocs(const CatalogScreen()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Add').first);
+    await tester.pump();
+    await tester.tap(find.text('Add').first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Open cart'));
+    await tester.pumpAndSettle();
+    expect(find.text('TOTAL: \$1799.98'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Remove Laptop').first);
+    await tester.pumpAndSettle();
+    expect(find.text('TOTAL: \$899.99'), findsOneWidget);
+  });
+}
+
+Widget _pumpWithBlocs(Widget home) {
+  return MultiBlocProvider(
+    providers: [
+      BlocProvider<AuthCubit>(create: (_) => AuthCubit()),
+      BlocProvider<CartBloc>(create: (_) => CartBloc()),
+    ],
+    child: MaterialApp(home: home),
+  );
 }
 
 Product _testProduct() => const Product(
@@ -117,22 +114,3 @@ Product _testProduct() => const Product(
   rating: 4.5,
   reviewCount: 12,
 );
-
-class _TestProductService extends ProductService {
-  const _TestProductService();
-
-  @override
-  Future<List<Product>> fetchProducts() async => List<Product>.generate(
-    6,
-    (index) => Product(
-      id: index + 1,
-      title: index == 0 ? 'Insulated Travel Mug' : 'Test Product ${index + 1}',
-      price: index == 0 ? 24.99 : 10,
-      description: '',
-      category: 'Test',
-      imageUrl: '',
-      rating: 4.5,
-      reviewCount: 12,
-    ),
-  );
-}

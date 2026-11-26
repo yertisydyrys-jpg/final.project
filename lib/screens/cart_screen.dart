@@ -1,113 +1,141 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../models/product.dart';
-import '../providers/cart_provider.dart';
+import '../bloc/cart/cart_bloc.dart';
+import '../bloc/cart/cart_event.dart';
+import '../bloc/cart/cart_state.dart';
 
 class CartScreen extends StatelessWidget {
   const CartScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final cart = context.watch<CartProvider>();
-
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Your cart'),
+        title: const Text('Your Cart'),
         actions: [
           TextButton(
-            onPressed: cart.items.isEmpty ? null : () => _confirmClear(context),
+            onPressed: () => _confirmClear(context),
             child: const Text('Clear All'),
           ),
           const SizedBox(width: 8),
         ],
       ),
-      body: cart.items.isEmpty
-          ? const _EmptyCart()
-          : Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 960),
+      body: BlocBuilder<CartBloc, CartState>(
+        builder: (context, state) {
+          if (state.items.isEmpty) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Expanded(
-                      child: ListView.separated(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: cart.items.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 8),
-                        itemBuilder: (context, index) {
-                          final product = cart.items[index];
-                          return _CartItemTile(product: product);
-                        },
+                    const Icon(Icons.shopping_cart_outlined, size: 64),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Your cart is empty',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                    SafeArea(
-                      top: false,
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.surfaceContainer,
-                          borderRadius: const BorderRadius.vertical(
-                            top: Radius.circular(20),
-                          ),
-                        ),
-                        child: Text(
-                          'Total: \$${cart.totalPrice.toStringAsFixed(2)}',
-                          textAlign: TextAlign.end,
-                          style: Theme.of(context).textTheme.titleLarge
-                              ?.copyWith(fontWeight: FontWeight.bold),
-                        ),
-                      ),
+                    const SizedBox(height: 16),
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.arrow_back),
+                      label: const Text('Back to catalog'),
                     ),
                   ],
                 ),
               ),
-            ),
+            );
+          }
+
+          return Column(
+            children: [
+              Expanded(
+                child: ListView.separated(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: state.items.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (context, index) {
+                    final product = state.items[index];
+                    return Card(
+                      child: ListTile(
+                        leading: _CartProductImage(url: product.imageUrl),
+                        title: Text(product.title),
+                        subtitle: Text('\$${product.price.toStringAsFixed(2)}'),
+                        trailing: IconButton(
+                          tooltip: 'Remove ${product.title}',
+                          onPressed: () => context.read<CartBloc>().add(
+                            RemoveProductEvent(product.cartId),
+                          ),
+                          icon: const Icon(Icons.delete_outline),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              SafeArea(
+                top: false,
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surfaceContainer,
+                  ),
+                  child: Text(
+                    'TOTAL: \$${state.totalPrice.toStringAsFixed(2)}',
+                    textAlign: TextAlign.end,
+                    style: Theme.of(context).textTheme.titleLarge
+                        ?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.arrow_back),
+                    label: const Text('Back to catalog'),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 
-  void _confirmClear(BuildContext context) {
-    showDialog<void>(
+  Future<void> _confirmClear(BuildContext context) async {
+    if (context.read<CartBloc>().state.items.isEmpty) return;
+
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Clear your cart?'),
         content: const Text('All items will be removed from your cart.'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () {
-              context.read<CartProvider>().clear();
-              Navigator.of(dialogContext).pop();
-            },
+            onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const Text('Clear All'),
           ),
         ],
       ),
     );
+
+    if (confirmed == true && context.mounted) {
+      context.read<CartBloc>().add(const ClearCartEvent());
+    }
   }
-}
-
-class _CartItemTile extends StatelessWidget {
-  const _CartItemTile({required this.product});
-
-  final Product product;
-
-  @override
-  Widget build(BuildContext context) => Card(
-    child: ListTile(
-      leading: _CartProductImage(url: product.imageUrl),
-      title: Text(product.title),
-      subtitle: Text('\$${product.price.toStringAsFixed(2)}'),
-      trailing: IconButton(
-        tooltip: 'Remove ${product.title}',
-        onPressed: () => context.read<CartProvider>().removeItem(product),
-        icon: const Icon(Icons.delete_outline),
-      ),
-    ),
-  );
 }
 
 class _CartProductImage extends StatelessWidget {
@@ -140,54 +168,10 @@ class _CartProductImage extends StatelessWidget {
               url,
               width: 48,
               height: 48,
-              fit: BoxFit.contain,
-              loadingBuilder: (context, child, progress) {
-                if (progress == null) return child;
-                final expected = progress.expectedTotalBytes;
-                final value = expected == null
-                    ? null
-                    : progress.cumulativeBytesLoaded / expected;
-                return SizedBox(
-                  width: 48,
-                  height: 48,
-                  child: Center(child: CircularProgressIndicator(value: value)),
-                );
-              },
+              fit: BoxFit.cover,
               errorBuilder: (_, _, _) => placeholder,
             )
           : placeholder,
     );
   }
-}
-
-class _EmptyCart extends StatelessWidget {
-  const _EmptyCart();
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.shopping_cart_outlined,
-            size: 64,
-            color: Theme.of(context).colorScheme.outline,
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Your cart is empty',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          const SizedBox(height: 16),
-          FilledButton.icon(
-            onPressed: () => Navigator.of(context).pop(),
-            icon: const Icon(Icons.storefront_outlined),
-            label: const Text('Back to catalog'),
-          ),
-        ],
-      ),
-    ),
-  );
 }

@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:equatable/equatable.dart';
 
 @immutable
-class Product {
+class Product extends Equatable {
   const Product({
     required this.id,
     required this.title,
@@ -21,6 +22,7 @@ class Product {
   final String imageUrl;
   final double rating;
   final int reviewCount;
+  String get cartId => id.toString();
 
   factory Product.fromJson(Map<String, dynamic> json) {
     final ratingData = json['rating'];
@@ -41,9 +43,14 @@ class Product {
   }
 
   @override
-  bool operator ==(Object other) =>
-      identical(this, other) || other is Product && other.id == id;
-
-  @override
-  int get hashCode => id.hashCode;
+  List<Object?> get props => [
+    id,
+    title,
+    price,
+    description,
+    category,
+    imageUrl,
+    rating,
+    reviewCount,
+  ];
 }
