@@ -7,6 +7,7 @@ import '../providers/catalog_provider.dart';
 import 'catalog_screen.dart';
 import 'catalog_item_detail_screen.dart';
 import 'main_feed_screen.dart';
+import 'media_location_screen.dart';
 
 class CatalogHomeScreen extends StatelessWidget {
   const CatalogHomeScreen({super.key});
@@ -492,6 +493,17 @@ class _ProfileTab extends StatelessWidget {
               onTap: () => Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const MainFeedScreen()),
+              ),
+            ),
+            const Divider(height: 1),
+            ListTile(
+              leading: const Icon(Icons.camera_alt_outlined),
+              title: const Text('Camera and Location Lab'),
+              subtitle: const Text('Capture a photo and read GPS coordinates'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const MediaLocationScreen()),
               ),
             ),
             const Divider(height: 1),
