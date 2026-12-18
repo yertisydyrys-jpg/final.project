@@ -1,27 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_hello_yer/bloc/auth/auth_cubit.dart';
 import 'package:flutter_hello_yer/screens/catalog_home_screen.dart';
 import 'package:flutter_hello_yer/providers/cart_provider.dart';
 import 'package:flutter_hello_yer/providers/catalog_provider.dart';
+import 'package:flutter_hello_yer/providers/theme_settings.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+late SharedPreferences testPrefs;
 
 void main() {
-  test('refresh waits 1.5 seconds and prepends a product', () async {
-    final catalog = CatalogProvider();
-    final originalFirstProduct = catalog.products.first;
-    var notified = false;
-    catalog.addListener(() => notified = true);
-
-    final refresh = catalog.refreshProducts();
-    await Future<void>.delayed(const Duration(milliseconds: 1490));
-    expect(catalog.products, hasLength(4));
-    expect(notified, isFalse);
-
-    await refresh;
-    expect(catalog.products, hasLength(5));
-    expect(catalog.products.first.title, 'Fresh Arrival');
-    expect(catalog.products[1], originalFirstProduct);
-    expect(notified, isTrue);
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    testPrefs = await SharedPreferences.getInstance();
   });
 
   testWidgets('feed opens full item details and pops back to the same tab', (
@@ -64,6 +57,36 @@ void main() {
     expect(find.text('Everyday Backpack'), findsOneWidget);
   });
 
+  testWidgets('Notes tab saves notes and Profile shows dark mode', (
+    tester,
+  ) async {
+    await _pumpCatalogHome(tester);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Notes'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Persisted note');
+    await tester.tap(find.byIcon(Icons.add));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Persisted note'), findsOneWidget);
+    expect(testPrefs.getString('notes_list'), contains('Persisted note'));
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Profile'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Account type'), findsOneWidget);
+    expect(find.text('Dark mode'), findsOneWidget);
+  });
+
   testWidgets('AppBar back button pops the detail route', (tester) async {
     await _pumpCatalogHome(tester);
 
@@ -92,32 +115,37 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('empty catalog can be reset to the seed products', (
-    tester,
-  ) async {
-    final catalog = CatalogProvider();
-    for (var index = 0; index < 4; index++) {
-      catalog.removeProduct(0);
-    }
+  testWidgets('empty catalog reports when it has no records', (tester) async {
+    final catalog = CatalogProvider(initialItems: const []);
 
     await tester.pumpWidget(
       MultiProvider(
         providers: [
           ChangeNotifierProvider.value(value: catalog),
           ChangeNotifierProvider(create: (_) => CartProvider()),
+          ChangeNotifierProvider(
+            create: (_) => ThemeSettings(
+              testPrefs,
+              testPrefs.getBool('app_theme_dark_mode') ?? false,
+            ),
+          ),
         ],
-        child: const MaterialApp(home: CatalogHomeScreen()),
+        child: BlocProvider(
+          create: (_) => AuthCubit(),
+          child: const MaterialApp(home: CatalogHomeScreen()),
+        ),
       ),
     );
     expect(find.text('Catalog is Empty'), findsOneWidget);
-
-    await tester.tap(find.text('Reset Catalog'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Everyday Backpack'), findsOneWidget);
+    expect(
+      find.text('The catalog does not have any products yet.'),
+      findsOneWidget,
+    );
   });
 
-  testWidgets('deleted products can be restored with Undo', (tester) async {
+  testWidgets('customers cannot dismiss catalog items to delete them', (
+    tester,
+  ) async {
     await _pumpCatalogHome(tester);
 
     await tester.drag(
@@ -126,13 +154,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Everyday Backpack'), findsNothing);
-    expect(find.text('UNDO'), findsOneWidget);
-
-    await tester.tap(find.text('UNDO'));
-    await tester.pumpAndSettle();
-
     expect(find.text('Everyday Backpack'), findsOneWidget);
+    expect(find.text('UNDO'), findsNothing);
   });
 }
 
@@ -142,8 +165,17 @@ Future<void> _pumpCatalogHome(WidgetTester tester) async {
       providers: [
         ChangeNotifierProvider(create: (_) => CatalogProvider()),
         ChangeNotifierProvider(create: (_) => CartProvider()),
+        ChangeNotifierProvider(
+          create: (_) => ThemeSettings(
+            testPrefs,
+            testPrefs.getBool('app_theme_dark_mode') ?? false,
+          ),
+        ),
       ],
-      child: const MaterialApp(home: CatalogHomeScreen()),
+      child: BlocProvider(
+        create: (_) => AuthCubit(),
+        child: const MaterialApp(home: CatalogHomeScreen()),
+      ),
     ),
   );
 }

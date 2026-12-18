@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
@@ -15,7 +13,7 @@ class MediaLocationScreen extends StatefulWidget {
 
 class _MediaLocationScreenState extends State<MediaLocationScreen> {
   final ImagePicker _imagePicker = ImagePicker();
-  File? _selectedImage;
+  Uint8List? _selectedImageBytes;
   Position? _position;
   bool _isLoadingLocation = false;
 
@@ -51,8 +49,9 @@ class _MediaLocationScreenState extends State<MediaLocationScreen> {
       );
       if (image == null) return;
 
+      final imageBytes = await image.readAsBytes();
       if (!mounted) return;
-      setState(() => _selectedImage = File(image.path));
+      setState(() => _selectedImageBytes = imageBytes);
     } on PlatformException catch (error) {
       _showMessage('Could not open the camera: ${error.message ?? error.code}');
     }
@@ -68,8 +67,9 @@ class _MediaLocationScreenState extends State<MediaLocationScreen> {
       );
       if (image == null) return;
 
+      final imageBytes = await image.readAsBytes();
       if (!mounted) return;
-      setState(() => _selectedImage = File(image.path));
+      setState(() => _selectedImageBytes = imageBytes);
     } on PlatformException catch (error) {
       _showMessage(
         'Could not open the photo library: ${error.message ?? error.code}',
@@ -221,10 +221,10 @@ class _MediaLocationScreenState extends State<MediaLocationScreen> {
                     borderRadius: BorderRadius.circular(16),
                   ),
                   clipBehavior: Clip.antiAlias,
-                  child: _selectedImage == null
+                  child: _selectedImageBytes == null
                       ? const Icon(Icons.image_outlined, size: 72)
-                      : Image.file(
-                          _selectedImage!,
+                      : Image.memory(
+                          _selectedImageBytes!,
                           width: double.infinity,
                           height: double.infinity,
                           fit: BoxFit.contain,

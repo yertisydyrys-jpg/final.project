@@ -1,13 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:provider/provider.dart';
 
+import '../bloc/auth/auth_cubit.dart';
+import '../bloc/auth/auth_state.dart';
 import '../models/catalog_item.dart';
 import '../providers/cart_provider.dart';
 import '../providers/catalog_provider.dart';
+import '../providers/theme_settings.dart';
+import 'admin_catalog_screen.dart';
 import 'catalog_screen.dart';
 import 'catalog_item_detail_screen.dart';
+import 'login_screen.dart';
 import 'main_feed_screen.dart';
 import 'media_location_screen.dart';
+import 'notes_screen.dart';
 
 class CatalogHomeScreen extends StatelessWidget {
   const CatalogHomeScreen({super.key});
@@ -17,14 +24,15 @@ class CatalogHomeScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: Consumer<CatalogProvider>(
-          builder: (context, catalog, _) =>
-              Text(['Discover', 'Favorites', 'Profile'][catalog.selectedTab]),
+          builder: (context, catalog, _) => Text(
+            ['Discover', 'Favorites', 'Notes', 'Profile'][catalog.selectedTab],
+          ),
         ),
         centerTitle: false,
         actions: [
           Consumer<CatalogProvider>(
             builder: (context, catalog, _) {
-              if (catalog.selectedTab == 2) return const SizedBox.shrink();
+              if (catalog.selectedTab >= 2) return const SizedBox.shrink();
               return IconButton(
                 tooltip: catalog.isGridView ? 'Show list' : 'Show grid',
                 onPressed: catalog.toggleViewMode,
@@ -58,16 +66,22 @@ class CatalogHomeScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: Selector<CatalogProvider, int>(
-        selector: (_, catalog) => catalog.selectedTab,
-        builder: (_, selectedTab, _) => IndexedStack(
-          index: selectedTab,
-          children: const [
-            _CatalogBrowser(),
-            _CatalogBrowser(isFavoritesTab: true),
-            _ProfileTab(),
-          ],
-        ),
+      body: BlocBuilder<AuthCubit, AuthState>(
+        builder: (context, authState) {
+          final isAdmin = authState is AuthSuccess && authState.role == 'admin';
+          return Selector<CatalogProvider, int>(
+            selector: (_, catalog) => catalog.selectedTab,
+            builder: (_, selectedTab, _) => IndexedStack(
+              index: selectedTab,
+              children: [
+                _CatalogBrowser(isAdmin: isAdmin),
+                _CatalogBrowser(isFavoritesTab: true, isAdmin: isAdmin),
+                const NotesScreen(),
+                const _ProfileTab(),
+              ],
+            ),
+          );
+        },
       ),
       bottomNavigationBar: Selector<CatalogProvider, int>(
         selector: (_, catalog) => catalog.selectedTab,
@@ -86,6 +100,11 @@ class CatalogHomeScreen extends StatelessWidget {
               label: 'Favorites',
             ),
             NavigationDestination(
+              icon: Icon(Icons.note_outlined),
+              selectedIcon: Icon(Icons.note),
+              label: 'Notes',
+            ),
+            NavigationDestination(
               icon: Icon(Icons.person_outline),
               selectedIcon: Icon(Icons.person),
               label: 'Profile',
@@ -98,9 +117,10 @@ class CatalogHomeScreen extends StatelessWidget {
 }
 
 class _CatalogBrowser extends StatelessWidget {
-  const _CatalogBrowser({this.isFavoritesTab = false});
+  const _CatalogBrowser({this.isFavoritesTab = false, this.isAdmin = false});
 
   final bool isFavoritesTab;
+  final bool isAdmin;
 
   @override
   Widget build(BuildContext context) {
@@ -109,6 +129,30 @@ class _CatalogBrowser extends StatelessWidget {
         final items = isFavoritesTab
             ? catalog.favoriteProducts
             : catalog.products;
+        if (catalog.isLoading && catalog.products.isEmpty) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (catalog.errorMessage case final message?
+            when catalog.products.isEmpty) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.cloud_off_outlined, size: 48),
+                  const SizedBox(height: 12),
+                  Text(message, textAlign: TextAlign.center),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    onPressed: catalog.loadProducts,
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
         if (catalog.products.isEmpty) {
           return RefreshIndicator(
             onRefresh: catalog.refreshProducts,
@@ -117,7 +161,7 @@ class _CatalogBrowser extends StatelessWidget {
               children: [
                 SizedBox(
                   height: MediaQuery.sizeOf(context).height * 0.65,
-                  child: _EmptyCatalog(onReset: catalog.resetCatalog),
+                  child: _EmptyCatalog(isAdmin: isAdmin),
                 ),
               ],
             ),
@@ -172,6 +216,7 @@ class _CatalogBrowser extends StatelessWidget {
                     context,
                     catalog,
                     items[index],
+                    isAdmin: isAdmin,
                     child: _CatalogGridCard(
                       item: items[index],
                       isFavorite: catalog.favoriteIds.contains(items[index].id),
@@ -189,6 +234,7 @@ class _CatalogBrowser extends StatelessWidget {
                     context,
                     catalog,
                     items[index],
+                    isAdmin: isAdmin,
                     child: _CatalogListTile(
                       item: items[index],
                       isFavorite: catalog.favoriteIds.contains(items[index].id),
@@ -207,9 +253,10 @@ Widget _dismissibleProduct(
   BuildContext context,
   CatalogProvider catalog,
   CatalogItem item, {
+  required bool isAdmin,
   required Widget child,
 }) {
-  final originalIndex = catalog.indexOfProduct(item.id);
+  if (!isAdmin) return child;
   return Dismissible(
     key: ValueKey(item.id),
     direction: DismissDirection.endToStart,
@@ -219,17 +266,21 @@ Widget _dismissibleProduct(
       padding: const EdgeInsets.only(right: 20),
       child: const Icon(Icons.delete, color: Colors.white),
     ),
-    onDismissed: (_) {
-      catalog.removeProduct(originalIndex);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('${item.title} removed'),
-          action: SnackBarAction(
-            label: 'UNDO',
-            onPressed: () => catalog.restoreProduct(item, originalIndex),
-          ),
-        ),
-      );
+    onDismissed: (_) async {
+      try {
+        await catalog.deleteProduct(item.id);
+        if (context.mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text('${item.title} removed')));
+        }
+      } catch (error) {
+        await catalog.refreshProducts();
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Could not delete item: $error')),
+          );
+        }
+      }
     },
     child: child,
   );
@@ -428,9 +479,9 @@ class _CategoryTag extends StatelessWidget {
 }
 
 class _EmptyCatalog extends StatelessWidget {
-  const _EmptyCatalog({required this.onReset});
+  const _EmptyCatalog({required this.isAdmin});
 
-  final VoidCallback onReset;
+  final bool isAdmin;
 
   @override
   Widget build(BuildContext context) => Center(
@@ -446,7 +497,12 @@ class _EmptyCatalog extends StatelessWidget {
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 12),
-          FilledButton(onPressed: onReset, child: const Text('Reset Catalog')),
+          Text(
+            isAdmin
+                ? 'Add products from Profile → Manage catalog.'
+                : 'The catalog does not have any products yet.',
+            textAlign: TextAlign.center,
+          ),
         ],
       ),
     ),
@@ -457,70 +513,127 @@ class _ProfileTab extends StatelessWidget {
   const _ProfileTab();
 
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(20),
-    children: [
-      const SizedBox(height: 20),
-      const CircleAvatar(radius: 42, child: Icon(Icons.person, size: 42)),
-      const SizedBox(height: 12),
-      Text(
-        'Welcome, User',
-        textAlign: TextAlign.center,
-        style: Theme.of(context).textTheme.headlineSmall
-            ?.copyWith(fontWeight: FontWeight.bold),
-      ),
-      const SizedBox(height: 4),
-      Text(
-        'Manage your account and preferences',
-        textAlign: TextAlign.center,
-        style: TextStyle(color: Colors.grey.shade700),
-      ),
-      const SizedBox(height: 28),
-      Card(
-        child: Column(
-          children: [
-            const ListTile(
-              leading: Icon(Icons.person_outline),
-              title: Text('Account type'),
-              subtitle: Text('User'),
+  Widget build(BuildContext context) => BlocBuilder<AuthCubit, AuthState>(
+    builder: (context, state) {
+      final user = state is AuthSuccess ? state : null;
+      final isAdmin = user?.role == 'admin';
+      return ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          const SizedBox(height: 20),
+          const CircleAvatar(radius: 42, child: Icon(Icons.person, size: 42)),
+          const SizedBox(height: 12),
+          Text(
+            'Welcome, ${user?.username.isNotEmpty == true ? user!.username : 'User'}',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.headlineSmall
+                ?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            user?.email ?? 'Manage your account and preferences',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.grey.shade700),
+          ),
+          const SizedBox(height: 28),
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: Icon(Icons.person_outline),
+                  title: Text('Account type'),
+                  subtitle: Text(isAdmin ? 'Administrator' : 'Customer'),
+                ),
+                if (isAdmin) ...[
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.inventory_2_outlined),
+                    title: const Text('Manage catalog'),
+                    subtitle: const Text('Add, edit, or remove catalog items'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => const AdminCatalogScreen(),
+                      ),
+                    ),
+                  ),
+                ],
+                SwitchListTile(
+                  title: const Text('Dark mode'),
+                  value: context.watch<ThemeSettings>().isDarkMode,
+                  onChanged: (value) async {
+                    await context.read<ThemeSettings>().setDarkMode(value);
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.account_balance_wallet_outlined),
+                  title: const Text('Personal Finance'),
+                  subtitle: const Text('Cards, balance, and transactions'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const MainFeedScreen()),
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.camera_alt_outlined),
+                  title: const Text('Camera and Location Lab'),
+                  subtitle: const Text(
+                    'Capture a photo and read GPS coordinates',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const MediaLocationScreen(),
+                    ),
+                  ),
+                ),
+                const Divider(height: 1),
+                const ListTile(
+                  leading: Icon(Icons.notifications_outlined),
+                  title: Text('Notifications'),
+                  trailing: Icon(Icons.toggle_on_outlined),
+                ),
+                const Divider(height: 1),
+                const ListTile(
+                  leading: Icon(Icons.help_outline),
+                  title: Text('Help and support'),
+                  trailing: Icon(Icons.chevron_right),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.logout),
+                  title: const Text('Sign out'),
+                  onTap: () => _signOut(context),
+                ),
+              ],
             ),
-            const Divider(height: 1),
-            ListTile(
-              leading: const Icon(Icons.account_balance_wallet_outlined),
-              title: const Text('Personal Finance'),
-              subtitle: const Text('Cards, balance, and transactions'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const MainFeedScreen()),
-              ),
-            ),
-            const Divider(height: 1),
-            ListTile(
-              leading: const Icon(Icons.camera_alt_outlined),
-              title: const Text('Camera and Location Lab'),
-              subtitle: const Text('Capture a photo and read GPS coordinates'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const MediaLocationScreen()),
-              ),
-            ),
-            const Divider(height: 1),
-            const ListTile(
-              leading: Icon(Icons.notifications_outlined),
-              title: Text('Notifications'),
-              trailing: Icon(Icons.toggle_on_outlined),
-            ),
-            const Divider(height: 1),
-            const ListTile(
-              leading: Icon(Icons.help_outline),
-              title: Text('Help and support'),
-              trailing: Icon(Icons.chevron_right),
-            ),
-          ],
-        ),
-      ),
-    ],
+          ),
+        ],
+      );
+    },
   );
+}
+
+Future<void> _signOut(BuildContext context) async {
+  await context.read<AuthCubit>().signOut();
+  if (!context.mounted) return;
+  final state = context.read<AuthCubit>().state;
+  if (state is AuthInitial) {
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
+      (_) => false,
+    );
+  } else if (state is AuthError || state is AuthProfileError) {
+    final message = state is AuthError
+        ? state.message
+        : (state as AuthProfileError).message;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text('Could not sign out: $message')));
+  }
 }

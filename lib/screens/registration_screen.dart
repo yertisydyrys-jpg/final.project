@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../bloc/auth/auth_cubit.dart';
+import '../bloc/auth/auth_state.dart';
 
 import 'login_screen.dart';
 import 'catalog_home_screen.dart';
@@ -30,7 +34,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     super.dispose();
   }
 
-  void _submitForm() {
+  Future<void> _submitForm() async {
     if (!_formKey.currentState!.validate()) return;
 
     if (!_acceptTerms) {
@@ -42,12 +46,10 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       return;
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Welcome! Your account is ready.')),
-    );
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (context) => const CatalogHomeScreen()),
+    await context.read<AuthCubit>().register(
+      fullName: _nameController.text,
+      email: _emailController.text,
+      password: _passwordController.text,
     );
   }
 
@@ -76,7 +78,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                       borderRadius: BorderRadius.circular(24),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF15324B).withValues(alpha: 0.08),
+                          color: const Color(0xFF15324B)
+                              .withValues(alpha: 0.08),
                           blurRadius: 28,
                           offset: const Offset(0, 12),
                         ),
@@ -105,8 +108,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                             ),
                             validator: (value) =>
                                 value == null || value.trim().isEmpty
-                                    ? 'Enter your name'
-                                    : null,
+                                ? 'Enter your name'
+                                : null,
                           ),
                           const SizedBox(height: 16),
                           TextFormField(
@@ -211,9 +214,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                                 Expanded(
                                   child: Text(
                                     'Account type',
-                                    style: TextStyle(
-                                      color: Color(0xFF667085),
-                                    ),
+                                    style: TextStyle(color: Color(0xFF667085)),
                                   ),
                                 ),
                                 Text(
@@ -229,9 +230,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                           const SizedBox(height: 8),
                           CheckboxListTile(
                             value: _acceptTerms,
-                            onChanged: (value) => setState(
-                              () => _acceptTerms = value ?? false,
-                            ),
+                            onChanged: (value) =>
+                                setState(() => _acceptTerms = value ?? false),
                             title: const Text(
                               'I accept the Terms and Conditions',
                               style: TextStyle(fontSize: 14),
@@ -242,18 +242,53 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                             activeColor: const Color(0xFF02569B),
                           ),
                           const SizedBox(height: 12),
-                          SizedBox(
-                            height: 54,
-                            child: ElevatedButton(
-                              onPressed: _submitForm,
-                              style: _primaryButtonStyle,
-                              child: const Text(
-                                'Create account',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
+                          BlocConsumer<AuthCubit, AuthState>(
+                            listener: (context, state) {
+                              if (state is AuthError) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(state.message),
+                                    backgroundColor: Colors.red,
+                                    behavior: SnackBarBehavior.floating,
+                                  ),
+                                );
+                              } else if (state is AuthProfileError) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(state.message),
+                                    backgroundColor: Colors.red,
+                                    behavior: SnackBarBehavior.floating,
+                                  ),
+                                );
+                              } else if (state is AuthSuccess) {
+                                Navigator.pushAndRemoveUntil(
+                                  context,
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => const CatalogHomeScreen(),
+                                  ),
+                                  (_) => false,
+                                );
+                              } else if (state is AuthConfirmationRequired) {
+                                _showEmailConfirmation(context, state.email);
+                              }
+                            },
+                            builder: (context, state) => SizedBox(
+                              height: 54,
+                              child: state is AuthLoading
+                                  ? const Center(
+                                      child: CircularProgressIndicator(),
+                                    )
+                                  : ElevatedButton(
+                                      onPressed: _submitForm,
+                                      style: _primaryButtonStyle,
+                                      child: const Text(
+                                        'Create account',
+                                        style: TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
                             ),
                           ),
                           const SizedBox(height: 16),
@@ -294,6 +329,33 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Future<void> _showEmailConfirmation(
+    BuildContext context,
+    String email,
+  ) async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Confirm your email'),
+        content: Text(
+          'We sent a confirmation link to $email. '
+          'Confirm your address, then sign in.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+    if (!context.mounted) return;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
     );
   }
 }
@@ -342,10 +404,7 @@ class _AuthHeader extends StatelessWidget {
         Text(
           subtitle,
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: Color(0xFF667085),
-            fontSize: 15,
-          ),
+          style: const TextStyle(color: Color(0xFF667085), fontSize: 15),
         ),
       ],
     );
@@ -382,8 +441,6 @@ const _primaryButtonStyle = ButtonStyle(
   backgroundColor: WidgetStatePropertyAll(Color(0xFF02569B)),
   foregroundColor: WidgetStatePropertyAll(Colors.white),
   shape: WidgetStatePropertyAll(
-    RoundedRectangleBorder(
-      borderRadius: BorderRadius.all(Radius.circular(14)),
-    ),
+    RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
   ),
 );

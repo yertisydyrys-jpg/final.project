@@ -3,23 +3,58 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'bloc/auth/auth_cubit.dart';
 import 'bloc/cart/cart_bloc.dart';
 import 'providers/cart_provider.dart';
 import 'providers/catalog_provider.dart';
 import 'providers/theme_settings.dart';
+import 'repositories/auth_repository.dart';
+import 'repositories/catalog_repository.dart';
 import 'screens/login_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
   final initialDarkMode = prefs.getBool('app_theme_dark_mode') ?? false;
+  const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+  const supabasePublishableKey = String.fromEnvironment(
+    'SUPABASE_PUBLISHABLE_KEY',
+  );
+  SupabaseClient? supabaseClient;
+  String? supabaseInitializationError;
 
-  runApp(
-    MultiBlocProvider(
+  if (supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty) {
+    try {
+      await Supabase.initialize(
+        url: supabaseUrl,
+        publishableKey: supabasePublishableKey,
+      );
+      supabaseClient = Supabase.instance.client;
+    } on Exception catch (error) {
+      supabaseInitializationError = 'Could not initialize Supabase: $error';
+    }
+  }
+
+  final client = supabaseClient;
+  final Widget root;
+  if (client == null) {
+    root = ChangeNotifierProvider<ThemeSettings>(
+      create: (_) => ThemeSettings(prefs, initialDarkMode),
+      child: ExpenseTrackerApp(
+        home: SupabaseSetupScreen(
+          initializationError: supabaseInitializationError,
+        ),
+      ),
+    );
+  } else {
+    root = MultiBlocProvider(
       providers: [
-        BlocProvider<AuthCubit>(create: (_) => AuthCubit()),
+        BlocProvider<AuthCubit>(
+          create: (_) =>
+              AuthCubit(repository: AuthRepository(client))..restoreSession(),
+        ),
         BlocProvider<CartBloc>(create: (_) => CartBloc()),
       ],
       child: ChangeNotifierProvider<ThemeSettings>(
@@ -27,45 +62,113 @@ Future<void> main() async {
         child: ChangeNotifierProvider(
           create: (_) => CartProvider(),
           child: ChangeNotifierProvider(
-            create: (_) => CatalogProvider(),
-            child: const ExpenseTrackerApp(),
+            create: (_) => CatalogProvider(
+              repository: SupabaseCatalogRepository(client),
+              initialItems: const [],
+            )..loadProducts(),
+            child: const ConfiguredExpenseTrackerApp(),
+          ),
+        ),
+      ),
+    );
+  }
+
+  runApp(root);
+}
+
+class ExpenseTrackerApp extends StatelessWidget {
+  const ExpenseTrackerApp({required this.home, super.key});
+
+  final Widget home;
+
+  @override
+  Widget build(BuildContext context) => _buildApp(context, home);
+}
+
+class ConfiguredExpenseTrackerApp extends StatelessWidget {
+  const ConfiguredExpenseTrackerApp({super.key});
+
+  @override
+  Widget build(BuildContext context) => _buildApp(context, const LoginScreen());
+}
+
+Widget _buildApp(BuildContext context, Widget home) {
+  final isDarkMode = context.watch<ThemeSettings>().isDarkMode;
+  return MaterialApp(
+    debugShowCheckedModeBanner: false,
+    title: 'Finance Tracker',
+    scrollBehavior: const MaterialScrollBehavior().copyWith(
+      dragDevices: {
+        PointerDeviceKind.touch,
+        PointerDeviceKind.mouse,
+        PointerDeviceKind.trackpad,
+      },
+    ),
+    theme: ThemeData(
+      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF02569B)),
+      useMaterial3: true,
+    ),
+    darkTheme: ThemeData(
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: const Color(0xFF02569B),
+        brightness: Brightness.dark,
+      ),
+      useMaterial3: true,
+    ),
+    themeMode: isDarkMode ? ThemeMode.dark : ThemeMode.light,
+    home: home,
+  );
+}
+
+class SupabaseSetupScreen extends StatelessWidget {
+  const SupabaseSetupScreen({this.initializationError, super.key});
+
+  final String? initializationError;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Icons.cloud_off_outlined,
+                      size: 40,
+                      color: Color(0xFF02569B),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Supabase setup required',
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      initializationError ??
+                          'Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY '
+                              'in supabase_config.json to use this app.',
+                    ),
+                    const SizedBox(height: 16),
+                    const SelectableText(
+                      'Copy supabase_config.example.json to '
+                      'supabase_config.json, fill in your project values, '
+                      'then run: flutter run --dart-define-from-file=supabase_config.json',
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       ),
     ),
   );
-}
-
-class ExpenseTrackerApp extends StatelessWidget {
-  const ExpenseTrackerApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final isDarkMode = context.watch<ThemeSettings>().isDarkMode;
-
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'Finance Tracker',
-      scrollBehavior: const MaterialScrollBehavior().copyWith(
-        dragDevices: {
-          PointerDeviceKind.touch,
-          PointerDeviceKind.mouse,
-          PointerDeviceKind.trackpad,
-        },
-      ),
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF02569B)),
-        useMaterial3: true,
-      ),
-      darkTheme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF02569B),
-          brightness: Brightness.dark,
-        ),
-        useMaterial3: true,
-      ),
-      themeMode: isDarkMode ? ThemeMode.dark : ThemeMode.light,
-      home: const LoginScreen(),
-    );
-  }
 }

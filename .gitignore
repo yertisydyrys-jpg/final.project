@@ -42,6 +42,42 @@ migrate_working_dir/
 /android/.gradle/
 /android/build/
 /coverage/
+/android/app/build/
+/ios/build/
+/macos/build/
+/linux/flutter/ephemeral/
+.flutter-plugins
+
+# Local configuration and secrets
+supabase_config.json
+supabase_config.*.json
+supabase_config_*.json
+supabase_config-*.json
+supabase.config*.json
+supabase-config*.json
+!/supabase_config.example.json
+.env
+.env.*
+.secrets
+.secrets.*
+secrets.json
+secrets.*.json
+secrets.properties
+*.secrets.json
+
+# Signing credentials
+key.properties
+*.jks
+*.keystore
+*.key
+*.pem
+*.p8
+*.p12
+*.pfx
+*.cer
+*.crt
+*.mobileprovision
+*.provisionprofile
 
 # Symbolication related
 app.*.symbols

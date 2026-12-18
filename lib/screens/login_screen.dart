@@ -3,7 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../bloc/auth/auth_cubit.dart';
 import '../bloc/auth/auth_state.dart';
-import 'catalog_screen.dart';
+import 'catalog_home_screen.dart';
 import 'registration_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -28,6 +28,59 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return BlocBuilder<AuthCubit, AuthState>(
+      builder: (context, state) {
+        if (state is AuthProfileLoading) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+        if (state is AuthProfileError) {
+          return _profileErrorScreen(context, state.message);
+        }
+        if (state is AuthSuccess) return const CatalogHomeScreen();
+        return _signInScreen(context);
+      },
+    );
+  }
+
+  Widget _profileErrorScreen(BuildContext context, String message) => Scaffold(
+    body: SafeArea(
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.person_off_outlined, size: 48),
+                const SizedBox(height: 16),
+                const Text(
+                  'Could not verify your profile',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                Text(message, textAlign: TextAlign.center),
+                const SizedBox(height: 20),
+                FilledButton(
+                  onPressed: context.read<AuthCubit>().retryProfileLoad,
+                  child: const Text('Retry'),
+                ),
+                TextButton(
+                  onPressed: context.read<AuthCubit>().signOut,
+                  child: const Text('Sign out'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _signInScreen(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF4F7FB),
       body: SafeArea(
@@ -44,13 +97,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         content: Text(state.message),
                         backgroundColor: Colors.red,
                         behavior: SnackBarBehavior.floating,
-                      ),
-                    );
-                  } else if (state is AuthSuccess) {
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute<void>(
-                        builder: (_) => const CatalogScreen(),
                       ),
                     );
                   }
@@ -111,8 +157,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                         ? 'Show password'
                                         : 'Hide password',
                                     onPressed: () => setState(
-                                      () => _obscurePassword =
-                                          !_obscurePassword,
+                                      () =>
+                                          _obscurePassword = !_obscurePassword,
                                     ),
                                     icon: Icon(
                                       _obscurePassword
@@ -132,17 +178,19 @@ class _LoginScreenState extends State<LoginScreen> {
                                     : ElevatedButton(
                                         onPressed: () {
                                           context.read<AuthCubit>().login(
-                                                _emailController.text,
-                                                _passwordController.text,
-                                              );
+                                            _emailController.text,
+                                            _passwordController.text,
+                                          );
                                         },
                                         style: ElevatedButton.styleFrom(
-                                          backgroundColor:
-                                              const Color(0xFF02569B),
+                                          backgroundColor: const Color(
+                                            0xFF02569B,
+                                          ),
                                           foregroundColor: Colors.white,
                                           shape: RoundedRectangleBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(14),
+                                            borderRadius: BorderRadius.circular(
+                                              14,
+                                            ),
                                           ),
                                         ),
                                         child: const Text(
@@ -177,9 +225,7 @@ class _LoginScreenState extends State<LoginScreen> {
   void _openRegistration() {
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute<void>(
-        builder: (_) => const RegistrationScreen(),
-      ),
+      MaterialPageRoute<void>(builder: (_) => const RegistrationScreen()),
     );
   }
 }
