@@ -21,6 +21,9 @@ class TransactionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isExpense = amount < 0;
+    final colorScheme = Theme.of(context).colorScheme;
+    final amountColor = isExpense ? colorScheme.error : colorScheme.tertiary;
+
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 6),
       elevation: 1,
@@ -29,10 +32,12 @@ class TransactionCard extends StatelessWidget {
       ),
       child: ListTile(
         leading: CircleAvatar(
-          backgroundColor: isExpense ? Colors.red.shade50 : Colors.green.shade50,
+          backgroundColor: amountColor.withValues(alpha: 0.12),
           child: Icon(
-            isExpense ? Icons.shopping_bag_outlined : Icons.account_balance_wallet_outlined,
-            color: isExpense ? Colors.red : Colors.green,
+            isExpense
+                ? Icons.shopping_bag_outlined
+                : Icons.account_balance_wallet_outlined,
+            color: amountColor,
           ),
         ),
         title: Text(
@@ -48,7 +53,7 @@ class TransactionCard extends StatelessWidget {
               style: TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 15,
-                color: isExpense ? Colors.red : Colors.green,
+                color: amountColor,
               ),
             ),
             IconButton(

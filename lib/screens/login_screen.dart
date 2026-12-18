@@ -81,8 +81,9 @@ class _LoginScreenState extends State<LoginScreen> {
   );
 
   Widget _signInScreen(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F7FB),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -94,8 +95,11 @@ class _LoginScreenState extends State<LoginScreen> {
                   if (state is AuthError) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text(state.message),
-                        backgroundColor: Colors.red,
+                        content: Text(
+                          state.message,
+                          style: TextStyle(color: colorScheme.onError),
+                        ),
+                        backgroundColor: colorScheme.error,
                         behavior: SnackBarBehavior.floating,
                       ),
                     );
@@ -110,12 +114,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       Container(
                         padding: const EdgeInsets.all(24),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: colorScheme.surface,
                           borderRadius: BorderRadius.circular(24),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF15324B)
-                                  .withValues(alpha: 0.08),
+                              color: colorScheme.shadow.withValues(alpha: 0.08),
                               blurRadius: 28,
                               offset: const Offset(0, 12),
                             ),
@@ -126,12 +129,12 @@ class _LoginScreenState extends State<LoginScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              const Text(
+                              Text(
                                 'Sign in',
                                 style: TextStyle(
                                   fontSize: 22,
                                   fontWeight: FontWeight.w700,
-                                  color: Color(0xFF172B4D),
+                                  color: colorScheme.onSurface,
                                 ),
                               ),
                               const SizedBox(height: 20),
@@ -140,6 +143,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 keyboardType: TextInputType.emailAddress,
                                 autofillHints: const [AutofillHints.email],
                                 decoration: _loginInputDecoration(
+                                  colorScheme: colorScheme,
                                   label: 'Email',
                                   icon: Icons.mail_outline,
                                 ),
@@ -150,6 +154,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 obscureText: _obscurePassword,
                                 autofillHints: const [AutofillHints.password],
                                 decoration: _loginInputDecoration(
+                                  colorScheme: colorScheme,
                                   label: 'Password',
                                   icon: Icons.lock_outline,
                                   suffixIcon: IconButton(
@@ -183,10 +188,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                           );
                                         },
                                         style: ElevatedButton.styleFrom(
-                                          backgroundColor: const Color(
-                                            0xFF02569B,
-                                          ),
-                                          foregroundColor: Colors.white,
+                                          backgroundColor: colorScheme.primary,
+                                          foregroundColor:
+                                              colorScheme.onPrimary,
                                           shape: RoundedRectangleBorder(
                                             borderRadius: BorderRadius.circular(
                                               14,
@@ -235,14 +239,15 @@ class _LoginHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Column(
+    final colorScheme = Theme.of(context).colorScheme;
+    return Column(
       children: [
         CircleAvatar(
           radius: 32,
-          backgroundColor: Color(0xFF02569B),
+          backgroundColor: colorScheme.primary,
           child: Icon(
             Icons.account_balance_wallet_outlined,
-            color: Colors.white,
+            color: colorScheme.onPrimary,
             size: 32,
           ),
         ),
@@ -250,7 +255,7 @@ class _LoginHeader extends StatelessWidget {
         Text(
           'Welcome back',
           style: TextStyle(
-            color: Color(0xFF172B4D),
+            color: colorScheme.onSurface,
             fontSize: 28,
             fontWeight: FontWeight.w800,
           ),
@@ -261,6 +266,7 @@ class _LoginHeader extends StatelessWidget {
 }
 
 InputDecoration _loginInputDecoration({
+  required ColorScheme colorScheme,
   required String label,
   required IconData icon,
   Widget? suffixIcon,
@@ -270,10 +276,18 @@ InputDecoration _loginInputDecoration({
     prefixIcon: Icon(icon),
     suffixIcon: suffixIcon,
     filled: true,
-    fillColor: const Color(0xFFF9FAFC),
+    fillColor: colorScheme.surface,
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: Color(0xFFE4E9F0)),
+      borderSide: BorderSide(color: colorScheme.outline),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(color: colorScheme.outline),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
     ),
   );
 }

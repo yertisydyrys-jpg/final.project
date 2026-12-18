@@ -13,6 +13,7 @@ import 'providers/theme_settings.dart';
 import 'repositories/auth_repository.dart';
 import 'repositories/catalog_repository.dart';
 import 'screens/login_screen.dart';
+import 'theme/gopay_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -104,17 +105,8 @@ Widget _buildApp(BuildContext context, Widget home) {
         PointerDeviceKind.trackpad,
       },
     ),
-    theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF02569B)),
-      useMaterial3: true,
-    ),
-    darkTheme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFF02569B),
-        brightness: Brightness.dark,
-      ),
-      useMaterial3: true,
-    ),
+    theme: GoPayTheme.light,
+    darkTheme: GoPayTheme.dark,
     themeMode: isDarkMode ? ThemeMode.dark : ThemeMode.light,
     home: home,
   );

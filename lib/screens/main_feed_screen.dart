@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../widgets/balance_card.dart';
 import '../widgets/transaction_card.dart';
 import 'detail_screen.dart';
@@ -53,6 +54,7 @@ class _MainFeedScreenState extends State<MainFeedScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     final filteredTransactions = _selectedCategoryIndex == 0
         ? _transactions
         : _transactions
@@ -124,9 +126,11 @@ class _MainFeedScreenState extends State<MainFeedScreen> {
                             });
                           }
                         },
-                        selectedColor: const Color(0xFF02569B),
+                        selectedColor: colorScheme.primary,
                         labelStyle: TextStyle(
-                          color: isSelected ? Colors.white : Colors.black87,
+                          color: isSelected
+                              ? colorScheme.onPrimary
+                              : colorScheme.onSurface,
                         ),
                       ),
                     );
