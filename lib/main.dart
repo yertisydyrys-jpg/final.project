@@ -96,7 +96,7 @@ Widget _buildApp(BuildContext context, Widget home) {
   final isDarkMode = context.watch<ThemeSettings>().isDarkMode;
   return MaterialApp(
     debugShowCheckedModeBanner: false,
-    title: 'Finance Tracker',
+    title: 'GoPay',
     scrollBehavior: const MaterialScrollBehavior().copyWith(
       dragDevices: {
         PointerDeviceKind.touch,

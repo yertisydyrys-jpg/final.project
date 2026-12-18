@@ -1,6 +1,6 @@
 {
-    "name": "flutter_hello_yer",
-    "short_name": "flutter_hello_yer",
+    "name": "GoPay",
+    "short_name": "GoPay",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
