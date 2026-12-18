@@ -25,14 +25,22 @@ class CatalogHomeScreen extends StatelessWidget {
       appBar: AppBar(
         title: Consumer<CatalogProvider>(
           builder: (context, catalog, _) => Text(
-            ['Discover', 'Favorites', 'Notes', 'Profile'][catalog.selectedTab],
+            [
+              'Home',
+              'Explore',
+              'Favorites',
+              'Notes',
+              'Profile',
+            ][catalog.selectedTab],
           ),
         ),
         centerTitle: false,
         actions: [
           Consumer<CatalogProvider>(
             builder: (context, catalog, _) {
-              if (catalog.selectedTab >= 2) return const SizedBox.shrink();
+              if (catalog.selectedTab == 0 || catalog.selectedTab >= 3) {
+                return const SizedBox.shrink();
+              }
               return IconButton(
                 tooltip: catalog.isGridView ? 'Show list' : 'Show grid',
                 onPressed: catalog.toggleViewMode,
@@ -74,6 +82,7 @@ class CatalogHomeScreen extends StatelessWidget {
             builder: (_, selectedTab, _) => IndexedStack(
               index: selectedTab,
               children: [
+                const MainFeedScreen(embedded: true),
                 _CatalogBrowser(isAdmin: isAdmin),
                 _CatalogBrowser(isFavoritesTab: true, isAdmin: isAdmin),
                 const NotesScreen(),
@@ -90,9 +99,14 @@ class CatalogHomeScreen extends StatelessWidget {
           onDestinationSelected: context.read<CatalogProvider>().selectTab,
           destinations: const [
             NavigationDestination(
+              icon: Icon(Icons.account_balance_wallet_outlined),
+              selectedIcon: Icon(Icons.account_balance_wallet),
+              label: 'Home',
+            ),
+            NavigationDestination(
               icon: Icon(Icons.storefront_outlined),
               selectedIcon: Icon(Icons.storefront),
-              label: 'Feed',
+              label: 'Explore',
             ),
             NavigationDestination(
               icon: Icon(Icons.favorite_border),

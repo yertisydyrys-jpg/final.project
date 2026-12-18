@@ -5,7 +5,9 @@ import '../widgets/transaction_card.dart';
 import 'detail_screen.dart';
 
 class MainFeedScreen extends StatefulWidget {
-  const MainFeedScreen({super.key});
+  const MainFeedScreen({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   State<MainFeedScreen> createState() => _MainFeedScreenState();
@@ -13,7 +15,13 @@ class MainFeedScreen extends StatefulWidget {
 
 class _MainFeedScreenState extends State<MainFeedScreen> {
   int _selectedCategoryIndex = 0;
-  final List<String> _categories = ['All', 'Shopping', 'Salary', 'Food', 'Bills'];
+  final List<String> _categories = [
+    'All',
+    'Shopping',
+    'Salary',
+    'Food',
+    'Bills',
+  ];
 
   final List<Map<String, dynamic>> _transactions = [
     {
@@ -54,12 +62,7 @@ class _MainFeedScreenState extends State<MainFeedScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final filteredTransactions = _selectedCategoryIndex == 0
-        ? _transactions
-        : _transactions
-            .where((t) => t['category'] == _categories[_selectedCategoryIndex])
-            .toList();
+    if (widget.embedded) return _buildBody(context);
 
     return Scaffold(
       appBar: AppBar(
@@ -70,110 +73,122 @@ class _MainFeedScreenState extends State<MainFeedScreen> {
             onPressed: () {
               Navigator.push(
                 context,
-                MaterialPageRoute(
-                  builder: (context) => const DetailScreen(),
-                ),
+                MaterialPageRoute(builder: (context) => const DetailScreen()),
               );
             },
           ),
         ],
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const BalanceCard(
-                balance: 8420.30,
-                income: 3500.00,
-                expense: 219.70,
-              ),
-              const SizedBox(height: 20),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
+      body: _buildBody(context),
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final filteredTransactions = _selectedCategoryIndex == 0
+        ? _transactions
+        : _transactions
+              .where(
+                (t) => t['category'] == _categories[_selectedCategoryIndex],
+              )
+              .toList();
+
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const BalanceCard(
+              balance: 8420.30,
+              income: 3500.00,
+              expense: 219.70,
+            ),
+            const SizedBox(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Expanded(
+                  child: Text(
                     'Categories',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
-                  TextButton(
-                    onPressed: () {},
-                    child: const Text('View All'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              SizedBox(
-                height: 40,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _categories.length,
-                  itemBuilder: (context, index) {
-                    final isSelected = _selectedCategoryIndex == index;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8.0),
-                      child: ChoiceChip(
-                        label: Text(_categories[index]),
-                        selected: isSelected,
-                        onSelected: (selected) {
-                          if (selected) {
-                            setState(() {
-                              _selectedCategoryIndex = index;
-                            });
-                          }
-                        },
-                        selectedColor: colorScheme.primary,
-                        labelStyle: TextStyle(
-                          color: isSelected
-                              ? colorScheme.onPrimary
-                              : colorScheme.onSurface,
-                        ),
-                      ),
-                    );
-                  },
                 ),
-              ),
-              const SizedBox(height: 20),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Recent Transactions',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  Text(
-                    '${filteredTransactions.length} items',
-                    style: TextStyle(color: Colors.grey.shade600),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              ListView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: filteredTransactions.length,
+                TextButton(onPressed: () {}, child: const Text('View All')),
+              ],
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 40,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: _categories.length,
                 itemBuilder: (context, index) {
-                  final item = filteredTransactions[index];
-                  final originalIndex = _transactions.indexOf(item);
-                  return TransactionCard(
-                    title: item['title'],
-                    category: item['category'],
-                    amount: item['amount'],
-                    date: item['date'],
-                    isStarred: item['isStarred'],
-                    onStarPressed: () => _toggleStar(originalIndex),
+                  final isSelected = _selectedCategoryIndex == index;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8.0),
+                    child: ChoiceChip(
+                      label: Text(_categories[index]),
+                      selected: isSelected,
+                      onSelected: (selected) {
+                        if (selected) {
+                          setState(() {
+                            _selectedCategoryIndex = index;
+                          });
+                        }
+                      },
+                      selectedColor: colorScheme.primary,
+                      labelStyle: TextStyle(
+                        color: isSelected
+                            ? colorScheme.onPrimary
+                            : colorScheme.onSurface,
+                      ),
+                    ),
                   );
                 },
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Recent Transactions',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '${filteredTransactions.length} items',
+                  maxLines: 1,
+                  style: TextStyle(color: Colors.grey.shade600),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            ListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: filteredTransactions.length,
+              itemBuilder: (context, index) {
+                final item = filteredTransactions[index];
+                final originalIndex = _transactions.indexOf(item);
+                return TransactionCard(
+                  title: item['title'],
+                  category: item['category'],
+                  amount: item['amount'],
+                  date: item['date'],
+                  isStarred: item['isStarred'],
+                  onStarPressed: () => _toggleStar(originalIndex),
+                );
+              },
+            ),
+          ],
         ),
       ),
     );
