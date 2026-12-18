@@ -156,6 +156,35 @@ void main() {
     expect(find.text('Dark mode'), findsOneWidget);
   });
 
+  testWidgets('Profile opens Help and Billing and returns to Profile', (
+    tester,
+  ) async {
+    await _pumpCatalogHome(tester);
+    await _tapTab(tester, 'Profile');
+
+    await tester.ensureVisible(find.text('Help and support'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Help and support'));
+    await tester.pumpAndSettle();
+    expect(find.text('About reset account password'), findsOneWidget);
+
+    await tester.tap(find.text('Billing and Subscriptions').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Request a refund'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('About reset account password'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Account type'), findsOneWidget);
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      4,
+    );
+  });
+
   testWidgets('AppBar back button pops the detail route', (tester) async {
     await _pumpCatalogHome(tester);
     await _tapTab(tester, 'Explore');

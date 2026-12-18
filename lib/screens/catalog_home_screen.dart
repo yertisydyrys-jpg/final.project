@@ -11,6 +11,7 @@ import '../providers/theme_settings.dart';
 import 'admin_catalog_screen.dart';
 import 'catalog_screen.dart';
 import 'catalog_item_detail_screen.dart';
+import 'help_and_support_screen.dart';
 import 'login_screen.dart';
 import 'main_feed_screen.dart';
 import 'media_location_screen.dart';
@@ -613,10 +614,16 @@ class _ProfileTab extends StatelessWidget {
                   trailing: Icon(Icons.toggle_on_outlined),
                 ),
                 const Divider(height: 1),
-                const ListTile(
-                  leading: Icon(Icons.help_outline),
-                  title: Text('Help and support'),
-                  trailing: Icon(Icons.chevron_right),
+                ListTile(
+                  leading: const Icon(Icons.help_outline),
+                  title: const Text('Help and support'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.push<void>(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => const HelpAndSupportScreen(),
+                    ),
+                  ),
                 ),
                 const Divider(height: 1),
                 ListTile(
