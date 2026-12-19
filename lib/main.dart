@@ -1,3 +1,4 @@
+import 'package:app_links/app_links.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -7,13 +8,36 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'bloc/auth/auth_cubit.dart';
 import 'bloc/cart/cart_bloc.dart';
+import 'payments/payment_host.dart';
 import 'providers/cart_provider.dart';
 import 'providers/catalog_provider.dart';
 import 'providers/theme_settings.dart';
 import 'repositories/auth_repository.dart';
 import 'repositories/catalog_repository.dart';
+import 'repositories/payment_repository.dart';
 import 'screens/login_screen.dart';
 import 'theme/gopay_theme.dart';
+
+// Keep payment links out of the primary Supabase auth callback handler.
+bool isGoPayAuthCallback(Uri uri) {
+  if (uri.scheme == 'gopay') return false;
+  const keys = [
+    'code',
+    'access_token',
+    'error',
+    'error_code',
+    'error_description',
+  ];
+  try {
+    final fragment = Uri.splitQueryString(uri.fragment);
+    return keys.any(
+      (key) =>
+          uri.queryParameters.containsKey(key) || fragment.containsKey(key),
+    );
+  } on FormatException {
+    return false;
+  }
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -31,6 +55,9 @@ Future<void> main() async {
       await Supabase.initialize(
         url: supabaseUrl,
         publishableKey: supabasePublishableKey,
+        authOptions: const FlutterAuthClientOptions(
+          detectSessionInUriPredicate: isGoPayAuthCallback,
+        ),
       );
       supabaseClient = Supabase.instance.client;
     } on Exception catch (error) {
@@ -90,12 +117,31 @@ class ConfiguredExpenseTrackerApp extends StatelessWidget {
   const ConfiguredExpenseTrackerApp({super.key});
 
   @override
-  Widget build(BuildContext context) => _buildApp(context, const LoginScreen());
+  Widget build(BuildContext context) {
+    final client = Supabase.instance.client;
+    final links = AppLinks();
+    return PaymentHost(
+      factory: paymentFactory(const String.fromEnvironment('SUPABASE_URL')),
+      links: links.uriLinkStream,
+      initialLink: links.getInitialLink,
+      sessions: client.auth.onAuthStateChange.map(
+        (event) => event.session?.user.id,
+      ),
+      currentUser: () => client.auth.currentUser?.id,
+      builder: (context, navigator) =>
+          _buildApp(context, const LoginScreen(), navigator),
+    );
+  }
 }
 
-Widget _buildApp(BuildContext context, Widget home) {
+Widget _buildApp(
+  BuildContext context,
+  Widget home, [
+  GlobalKey<NavigatorState>? navigator,
+]) {
   final isDarkMode = context.watch<ThemeSettings>().isDarkMode;
   return MaterialApp(
+    navigatorKey: navigator,
     debugShowCheckedModeBanner: false,
     title: 'GoPay',
     scrollBehavior: const MaterialScrollBehavior().copyWith(

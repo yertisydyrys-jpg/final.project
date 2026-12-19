@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../providers/payment_controller.dart';
+import '../widgets/wallet_panel.dart';
 import '../widgets/balance_card.dart';
 import '../widgets/transaction_card.dart';
 import 'detail_screen.dart';
@@ -99,6 +102,13 @@ class _MainFeedScreenState extends State<MainFeedScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (context.watch<PaymentController?>() != null) ...[
+              const WalletPanel(),
+              const SizedBox(height: 24),
+              Text('Personal finance · sample data',
+                style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 8),
+            ],
             const BalanceCard(
               balance: 8420.30,
               income: 3500.00,
